@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database.js"></script>
+
+<title>Student Assessment Data Collection</title>
+<!-- Include jsPDF library for PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+    background-color: #f4f4f4;
+  }
+ h2 {
+    text-align: center;
+    font-family: Arial;
+    font-size: 50px;
+    color: blue;
+    /* Add text shadow: horizontal offset, vertical offset, blur radius, color */
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+}
+  form {
+    max-width: 700px;
+    margin: auto;
+    background: #fff;
+    padding: 10px;
+    border-radius: 8px;
+  }
+  label {
+    display: block;
+    margin-top: 10px;
+    color: darkgrey;
+  }
+input[type="number"], input[type="text"] {
+  width: 50%;
+  padding: 6px;
+  margin-top: 2px;
+  box-sizing: border-box;
+  font-size: 18px; /* Increase font size here */
+  font-weight: 600;
+}
+  button {
+    margin-top: 10px;
+    padding: 10px 15px;
+    margin-right: 10px;
+    cursor: pointer;
+  }
+  .button-group {
+    text-align: center;
+    margin-top: 20px;
+  }
+  /* Container for side-by-side inputs */
+  .row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 5px;
+  }
+  .column {
+    flex: 1;
+  }
+  /* Label and input grouping for compact layout */
+  .field-group {
+    margin-bottom: 4px;
+  }
+  #assessmentForm {
+  background-image: url('Images/Sub2.jpg'); /* Replace with your image URL or path */
+  background-size: cover; /* Ensures the image covers the entire container */
+  background-position: center; /* Centers the image */
+  background-repeat: no-repeat; /* Prevents tiling */
+  padding: 20px; /* Optional: add padding so content doesn't touch edges */
+  border-radius: 8px; /* Optional: rounded corners for aesthetic */
+  position: relative;
+}
+#assessmentForm::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(255, 255, 255, 0.8); /* White overlay with transparency */
+  border-radius: 8px; /* Match the container's border radius */
+  z-index: 0; /* Place behind the content */
+  border-color: greenyellow;
+}
+#assessmentForm > * {
+  position: relative;
+  z-index: 1;
+} 
+#fixedHeader {
+  position: sticky;
+  top: 0;
+  background-color: #fff; /* or your background */
+  z-index: 1000; /* ensure it's above other content */
+  padding: 5px 0;
+  border-bottom: 1px solid #ccc;
+}  
+#assessmentForm {
+  max-height: calc(100vh - 50px);
+  overflow-y: auto;
+  padding: 20px;
+  background-image: url('Images/Sub2.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-radius: 8px;
+  position: relative;
+}
+/* Responsive adjustments */
+form {
+  width: 100%;
+  max-width: 700px;
+  margin: auto;
+  padding: 10px;
+}
+#assessmentForm {
+  padding: 15px;
+  background-image: url('Images/Sub2.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border-radius: 8px;
+}
+/* Inputs full width on small screens */
+input[type="number"], input[type="text"] {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+/* Buttons styling for better mobile usability */
+button {
+  width: auto;
+  padding: 12px 20px;
+  font-size: 16px;
+}
+/* Flex layout for small screens */
+@media (max-width: 768px) {
+  .row {
+    flex-direction: column;
+  }
+  .column {
+    width: 100%;
+  }
+  .button-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .button-group button {
+    width: 80%;
+    margin: 8px 0;
+  }
+}
+</style>
+</head>
+<body>
+
+<h2>Online ASSESSMENT DATA COLLECTION </h2>
+<img src="Images/logos.PNG" alt="School Logo" id="schoolLogo" style="display: block; margin: 10px auto; max-width: 150px; height: auto;" />
+
+<!-- Search input for Student ID -->
+<div style="text-align: center; margin-bottom: 10px;">
+  <label for="searchID">Enter Student ID to Search:</label>
+  <input type="text" id="searchID" list="studentIDs" style="width: 100px; height: 40px; font-size: 14px;" />
+  <datalist id="studentIDs"></datalist>
+  <button type="button" onclick="searchByID()">Search</button>
+</div>
+
+<div class="button-group">
+  <button type="button" onclick="submitData()">Submit</button>
+  <button type="button" onclick="exportCSV()">Export to CSV</button>
+  <button type="button" onclick="clearAssessmentFields()">Clear</button>
+  <button type="button" onclick="clearAllData()">Clear All Data</button>
+</div>
+<br>
+
+<form id="assessmentForm">
+  <label for="idNo">ID No:</label>
+  <input type="text" id="idNo" name="idNo" required />
+
+  <!-- Scores (A1-A10) and Assessments (S1-S10) side by side -->
+  <div class="row">
+    <!-- A1-A10 Inputs -->
+    <div class="column">
+      <h3>Student Scored marks</h3>
+      <div class="field-group">
+        <label for="A1">Assessment 1:</label>
+        <input type="number" id="A1" name="A1" min="0" max="100" />
+      </div>
+      <div class="field-group">
+        <label for="A2">Assessment 2:</label>
+        <input type="number" id="A2" name="A2" min="0" max="100" />
+      </div>
+      <div class="field-group">
+        <label for="A3">Assessment 3:</label>
+        <input type="number" id="A3" name="A3" min="0" max="100" />
+      </div>
+      <div class="field-group">
+        <label for="A4">Assessment 4:</label>
+        <input type="number" id="A4" name="A4" min="0" max="100" />
+      </div>
+      <div class="field-group">
+        <label for="A5">Assessment 5:</label>
+        <input type="number" id="A5" name="A5" min="0" max="100" />
+      </div>
+      <div class="field-group">
+        <label for="A6">Assessment 6:</label>
+        <input type="number" id="A6" name="A6" min="0" max="100" />
+      </div>
+      <div class="field-group">
+        <label for="A7">Assessment 7:</label>
+        <input type="number" id="A7" name="A7" min="0" max="100" />
+      </div>
+      <div class="field-group">
+        <label for="A8">Assessment 8:</label>
+        <input type="number" id="A8" name="A8" min="0" max="100" />
+      </div>
+      <div class="field-group">
+        <label for="A9">Assessment 9:</label>
+        <input type="number" id="A9" name="A9" min="0" max="100" />
+      </div>
+      <div class="field-group">
+        <label for="A10">Assessment 10:</label>
+        <input type="number" id="A10" name="A10" min="0" max="100" />
+      </div>
+    </div>
+
+    <!-- S1-S10 Inputs -->
+    <div class="column">
+      <h3>Total Scores</h3>
+      <div class="field-group">
+        <label for="S1">Total Marks:</label>
+        <input type="text" id="S1" name="S1" />
+      </div>
+      <div class="field-group">
+        <label for="S2">Total Marks:</label>
+        <input type="text" id="S2" name="S2" />
+      </div>
+      <div class="field-group">
+        <label for="S3">Total Marks:</label>
+        <input type="text" id="S3" name="S3" />
+      </div>
+      <div class="field-group">
+        <label for="S4">Total Marks:</label>
+        <input type="text" id="S4" name="S4" />
+      </div>
+      <div class="field-group">
+        <label for="S5">Total Marks:</label>
+        <input type="text" id="S5" name="S5" />
+      </div>
+      <div class="field-group">
+        <label for="S6">Total Marks:</label>
+        <input type="text" id="S6" name="S6" />
+      </div>
+      <div class="field-group">
+        <label for="S7">Total Marks:</label>
+        <input type="text" id="S7" name="S7" />
+      </div>
+      <div class="field-group">
+        <label for="S8">Total Marks:</label>
+        <input type="text" id="S8" name="S8" />
+      </div>
+      <div class="field-group">
+        <label for="S9">Total Marks:</label>
+        <input type="text" id="S9" name="S9" />
+      </div>
+      <div class="field-group">
+        <label for="S10">Total Marks:</label>
+        <input type="text" id="S10" name="S10" />
+      </div>
+    </div>
+  </div>
+</form>
+
+<script>
+  // Firebase configuration - replace with your own config
+const firebaseConfig = {
+  apiKey: "AIzaSyB-ppqQ5TLK2jADLhNMbbvBsNbXrdVdsRA",
+  authDomain: "grade5-c1163.firebaseapp.com",
+  projectId: "grade5-c1163",
+  storageBucket: "grade5-c1163.firebasestorage.app",
+  messagingSenderId: "470231977717",
+  appId: "1:470231977717:web:3a9a813c050bba9c363fbc",
+  measurementId: "G-2YSLCNV406"
+};
+
+  // Initialize Firebase
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.17.1/firebase-app.js';
+  import { getDatabase, ref, push, set, get, onValue } from 'https://www.gstatic.com/firebasejs/9.17.1/firebase-database.js';
+
+  const app = initializeApp(firebaseConfig);
+  const database = getDatabase(app);
+
+  // Function to calculate total scores
+  function calculateTotal() {
+    const scores = ['A1','A2','A3','A4','A5','A6','A7','A8','A9','A10'];
+    let total = 0;
+    scores.forEach(id => {
+      const val = parseFloat(document.getElementById(id).value) || 0;
+      total += val;
+    });
+    window.calculatedTotal = total;
+  }
+
+  // Attach event listeners
+  document.querySelectorAll('input[id^="A"]').forEach(input => {
+    input.addEventListener('input', calculateTotal);
+  });
+
+  // Submit data - save to Firebase
+  function submitData() {
+    const idNo = document.getElementById('idNo').value.trim();
+    if (!idNo) {
+      alert('Please enter Student ID No.');
+      return;
+    }
+
+    // Gather data
+    const data = {
+      idNo: idNo,
+      scores: {},
+      assessments: {}
+    };
+
+    for (let i = 1; i <= 10; i++) {
+      data.scores['A' + i] = document.getElementById('A' + i).value;
+      data.assessments['S' + i] = document.getElementById('S' + i).value;
+    }
+
+    data.total = window.calculatedTotal || 0;
+
+    // Save to Firebase under 'students' collection
+    const studentsRef = ref(database, 'students');
+    const newStudentRef = push(studentsRef);
+    set(newStudentRef, data)
+      .then(() => {
+        alert('Data saved successfully!');
+        // Save the Firebase key for potential updates
+        data.firebaseKey = newStudentRef.key;
+
+        // Save the data locally to sync datalist
+        updateDatalist();
+
+        // Clear fields
+        clearAssessmentFields();
+        calculateTotal();
+      })
+      .catch((error) => {
+        alert('Error saving data: ' + error);
+      });
+  }
+
+  // Search by ID from Firebase
+  function searchByID() {
+    const id = document.getElementById('searchID').value.trim();
+    if (!id) {
+      alert('Enter Student ID to search.');
+      return;
+    }
+
+    const studentsRef = ref(database, 'students');
+    get(studentsRef).then((snapshot) => {
+      const data = snapshot.val();
+      if (!data) {
+        alert('No data found.');
+        return;
+      }
+      let foundData = null;
+      for (let key in data) {
+        if (data[key].idNo === id) {
+          foundData = data[key];
+          break;
+        }
+      }
+      if (!foundData) {
+        alert('No data found for this ID.');
+        return;
+      }
+      // Populate fields
+      document.getElementById('idNo').value = foundData.idNo;
+      for (let i = 1; i <= 10; i++) {
+        document.getElementById('A' + i).value = foundData.scores['A' + i];
+        document.getElementById('S' + i).value = foundData.assessments['S' + i];
+      }
+      calculateTotal();
+    }).catch((error) => {
+      alert('Error fetching data: ' + error);
+    });
+  }
+
+  // Export data to CSV from Firebase
+  function exportCSV() {
+    const studentsRef = ref(database, 'students');
+    get(studentsRef).then((snapshot) => {
+      const data = snapshot.val();
+      if (!data) {
+        alert('No data to export.');
+        return;
+      }
+      let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+
+      // Build header
+      const header = ["ID No"];
+      for (let i = 1; i <= 10; i++) {
+        header.push(`S${i}`);
+      }
+      csvContent += header.map(f => `"${f}"`).join(",") + "\n";
+
+      // Loop through all students
+      for (let key in data) {
+        const student = data[key];
+        const row = [
+          student.idNo,
+          ...Array.from({length: 10}, (_, i) => {
+            return `"${student.scores['A' + (i + 1)] || ''}"`;
+          })
+        ];
+        csvContent += row.join(",") + "\n";
+      }
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", "students_data.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }).catch((error) => {
+      alert('Error fetching data: ' + error);
+    });
+  }
+
+  // Clear all data from Firebase
+  function clearAllData() {
+    if (confirm("Are you sure you want to delete all data?")) {
+      const studentsRef = ref(database, 'students');
+      set(studentsRef, null)
+        .then(() => {
+          alert('All data cleared.');
+          updateDatalist();
+        })
+        .catch((error) => {
+          alert('Error clearing data: ' + error);
+        });
+    }
+  }
+
+  // Update datalist options based on Firebase data
+  function updateDatalist() {
+    const datalist = document.getElementById('studentIDs');
+    datalist.innerHTML = '';
+
+    const studentsRef = ref(database, 'students');
+    get(studentsRef).then((snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        for (let key in data) {
+          const student = data[key];
+          const option = document.createElement('option');
+          option.value = student.idNo;
+          datalist.appendChild(option);
+        }
+      }
+    }).catch((error) => {
+      console.error('Error updating datalist:', error);
+    });
+  }
+
+  function clearAssessmentFields() {
+    document.getElementById('idNo').value = '';
+    document.getElementById('searchID').value = '';
+    for (let i = 1; i <= 10; i++) {
+      document.getElementById('A' + i).value = '';
+      document.getElementById('S' + i).value = '';
+    }
+    calculateTotal();
+  }
+
+  // Attach event for initial datalist load
+  window.onload = function() {
+    updateDatalist();
+    calculateTotal();
+  };
+</script>
+</body>
+</html>
